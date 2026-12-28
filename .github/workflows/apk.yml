@@ -1,0 +1,18 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi && cargo install cargo-ndk --locked
+      - run: cargo test && cargo ndk -t arm64-v8a -t armeabi-v7a --platform 28 -o ../android/app/src/main/jniLibs build --release
+        working-directory: rust-core
+      - run: gradle -p android assembleDebug
+      - run: $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: tok-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
